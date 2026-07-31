@@ -155,11 +155,53 @@ body {
 	color: #35212e;
 	font-size: 16px;
 	line-height: 1.5;
-	margin: 0 2rem;
-	max-width: 78vw;
+	margin: 0 1.5rem;
+	max-width: min(460px, 86vw);
 	overflow: hidden;
-	padding: 1.1rem 1.3rem;
+	padding: 1.2rem 1.4rem;
 	text-align: center;
+}
+.notice-title {
+	font-size: 23px;
+	color: #a93b3b;
+	letter-spacing: 1px;
+	margin: 0 0 10px;
+}
+.notice-body {
+	font-size: 15px;
+	line-height: 1.55;
+	text-align: left;
+}
+.notice-fixes {
+	margin: 12px 0 0;
+	padding-left: 20px;
+	text-align: left;
+}
+.notice-fixes li { margin: 5px 0; }
+.notice-tech {
+	margin-top: 14px;
+	font-size: 11px;
+	line-height: 1.4;
+	color: #a0938e;
+	word-break: break-word;
+}
+.retry-btn {
+	margin-top: 18px;
+	font-family: 'BoldPixels', monospace;
+	font-size: 19px;
+	color: #f4cca1;
+	background: #a93b3b;
+	border: 3px solid #35212e;
+	border-radius: 999px;
+	box-shadow: 0 4px 0 rgba(53, 33, 46, 0.3);
+	padding: 9px 30px;
+	cursor: pointer;
+	transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+}
+.retry-btn:hover { background: #e6482e; }
+.retry-btn:active {
+	transform: translateY(4px);
+	box-shadow: 0 0 0 rgba(53, 33, 46, 0.3);
 }
 	</style>
 	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -263,20 +305,7 @@ body {
 	</script>
 	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<script>
-// Integer-DPR displays (Retina = exactly 2x): nearest-neighbor upscale of the
-// 1x canvas instead of bilinear — keeps pixel art AND pixel-font text crisp.
-// Fractional DPR keeps bilinear (nearest at 1.25/1.5x breaks the pixel grid).
-(function () {
-  function apply() {
-    var c = document.getElementById('canvas');
-    if (!c) return;
-    c.style.imageRendering = Number.isInteger(window.devicePixelRatio) ? 'pixelated' : 'auto';
-  }
-  window.addEventListener('DOMContentLoaded', apply);
-  window.addEventListener('resize', apply);
-})();
-</script>
+
 </head>
 <body>
 	<canvas id="canvas">
@@ -302,7 +331,7 @@ body {
 
 	<script src="index.js"></script>
 	<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":72173360,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":42474180,"index.wasm":29387324},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -351,31 +380,97 @@ const engine = new Engine(GODOT_CONFIG);
 		statusMode = mode;
 	}
 
-	function setStatusNotice(text) {
+	// ---- Friendly, actionable failure screen -----------------------------
+	// getMissingFeatures() (see Godot's engine glue: Engine.getMissingFeatures
+	// -> Features.isWebGLAvailable, isFetchAvailable, isSecureContext) can only
+	// return WebGL2 / Fetch / Secure Context for this threads-off export, so we
+	// translate each into plain-language causes + fixes instead of dumping the
+	// raw "WebGL2 - Check web browser configuration and hardware support".
+	function el(tag, cls, text) {
+		const e = document.createElement(tag);
+		if (cls) { e.className = cls; }
+		if (text != null) { e.textContent = text; }
+		return e;
+	}
+	function showNotice(title, bodyLines, fixes, technical) {
+		clearInterval(flavorTimer);
 		while (statusNotice.lastChild) {
 			statusNotice.removeChild(statusNotice.lastChild);
 		}
-		text.split('\n').forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
+		statusNotice.appendChild(el('div', 'notice-title', title));
+		const body = el('div', 'notice-body');
+		bodyLines.forEach((ln, i) => {
+			if (i) { body.appendChild(document.createElement('br')); }
+			body.appendChild(document.createTextNode(ln));
 		});
+		if (fixes && fixes.length) {
+			const ul = el('ul', 'notice-fixes');
+			fixes.forEach((f) => ul.appendChild(el('li', null, f)));
+			body.appendChild(ul);
+		}
+		statusNotice.appendChild(body);
+		if (technical) { statusNotice.appendChild(el('div', 'notice-tech', technical)); }
+		const retry = el('button', 'retry-btn', 'Try again');
+		retry.addEventListener('click', () => window.location.reload());
+		statusNotice.appendChild(retry);
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	function displayMissingFeatures(missing) {
+		try {
+			window.MushiesT.track('boot_fail', JSON.stringify({ missing: missing }));
+		} catch (e) {}
+		console.error('Missing web features: ' + missing.join(', '));
+		const has = (prefix) => missing.some((m) => m.indexOf(prefix) === 0);
+		const tech = missing.join('  ·  ');
+		if (has('WebGL2')) {
+			showNotice(
+				'Can’t start the graphics',
+				['Your browser wouldn’t hand Mushies a WebGL2 canvas, which it needs to draw. Your hardware almost certainly supports it — something in this browser is blocking it.'],
+				[
+					'In an in-app browser (the itch app, Discord, Steam overlay)? Open the page in Chrome or Firefox instead.',
+					'Check hardware acceleration: visit chrome://gpu — the WebGL2 line should read “Hardware accelerated.”',
+					'Turn off privacy / ad-block extensions for this page, or try a private window.',
+				],
+				tech
+			);
+		} else if (has('Secure Context')) {
+			showNotice(
+				'Needs a secure connection',
+				['Mushies has to be served over HTTPS (or localhost). Opening a downloaded copy of the files directly won’t work.'],
+				['Play from the itch.io page rather than a local copy of the build.'],
+				tech
+			);
+		} else if (has('Fetch')) {
+			showNotice(
+				'Browser is out of date',
+				['This browser is missing features Mushies needs. Updating it — or switching to the latest Chrome or Firefox — should fix it.'],
+				null,
+				tech
+			);
+		} else {
+			showNotice(
+				'Can’t run in this browser',
+				['Mushies is missing something it needs to run here:'],
+				missing,
+				null
+			);
+		}
 	}
 
 	function displayFailureNotice(err) {
+		const msg = String((err && err.message) || err || 'Unknown error');
 		try {
-			window.MushiesT.track('boot_fail',
-				JSON.stringify({ m: String(err && err.message || err).slice(0, 300) }));
+			window.MushiesT.track('boot_fail', JSON.stringify({ m: msg.slice(0, 300) }));
 		} catch (e) {}
 		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
+		showNotice(
+			'Something went wrong',
+			['Mushies hit a snag while loading. A refresh usually clears it up.'],
+			null,
+			msg.slice(0, 200)
+		);
 	}
 
 	const missing = Engine.getMissingFeatures({
@@ -406,8 +501,7 @@ const engine = new Engine(GODOT_CONFIG);
 				console.error('Error while registering service worker:', err);
 			});
 		} else {
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
+			displayMissingFeatures(missing);
 		}
 	} else {
 		setStatusMode('progress');
