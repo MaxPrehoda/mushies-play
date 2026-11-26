@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-	<title>Mushies Demo</title>
+	<title>Mushroom Village</title>
 	<style>
 @font-face {
 	font-family: 'BoldPixels';
@@ -17,8 +17,8 @@ html, body, #canvas {
 }
 
 body {
-	color: #35212e;
-	background-color: #f4cca1;
+	color: #f7f7f7;
+	background-color: #000000;
 	overflow: hidden;
 	touch-action: none;
 }
@@ -26,9 +26,10 @@ body {
 #canvas { display: block; }
 #canvas:focus { outline: none; }
 
-/* ---- Daylight cap palette, light side: cream surface, dark-plum text,
-   rounded cap-red progress pill. Type-forward, no sprites — character comes
-   from the bouncing wordmark, the rounded candy-striped bar, and the copy. */
+/* ---- The game's splash, continued. Pure black ground, near-white type, one
+   hairline of progress. Nothing here may reach for a palette colour: the
+   splash is off-palette on purpose, and the whole point is that the browser
+   page, the engine splash and boot_splash.gd are indistinguishable. */
 #status {
 	position: absolute;
 	inset: 0;
@@ -38,8 +39,7 @@ body {
 	align-items: center;
 	gap: 32px;
 	visibility: hidden;
-	background:
-		radial-gradient(ellipse 100% 85% at 50% 40%, #f9dcb6 0%, #f4cca1 62%, #edbd8e 100%);
+	background: #000000;
 	font-family: 'BoldPixels', monospace;
 	transition: opacity 0.5s ease;
 	z-index: 10;
@@ -54,105 +54,79 @@ body {
 	justify-content: center;
 	padding: 0 24px;
 }
-#glow {
-	position: absolute;
-	inset: -46px -24px;
-	background: radial-gradient(ellipse at center,
-		rgba(169, 59, 59, 0.16) 0%, rgba(169, 59, 59, 0) 68%);
-	animation: glowpulse 2.8s ease-in-out infinite;
-	pointer-events: none;
-}
+/* Was a cap-red bloom behind the wordmark. Nothing blooms on the game's
+   splash. Kept as an inert node so the markup and JS still resolve. */
+#glow { display: none; }
+/* The same restraint as the line boot_splash.gd types out: no drop shadow,
+   no bounce. A still title card handing off to a still title card. */
 #title {
 	position: relative;
-	font-size: 76px;
-	letter-spacing: 4px;
-	color: #35212e;
-	/* playful cap-red drop shadow gives the wordmark a sticker-like pop */
-	text-shadow:
-		3px 4px 0 #a93b3b,
-		6px 8px 0 rgba(53, 33, 46, 0.22);
+	font-size: 44px;
+	letter-spacing: 3px;
+	color: #f7f7f7;
 	margin: 0;
 	line-height: 1;
 	user-select: none;
-	transform-origin: 50% 100%;
-	animation: bounce 2.8s ease-in-out infinite;
+	opacity: 0.92;
 }
-@keyframes bounce {
-	0%, 100% { transform: translateY(0)     scale(1, 1); }
-	45%      { transform: translateY(-9px)  scale(1.02, 0.98); }
-	60%      { transform: translateY(-9px)  scale(0.99, 1.02); }
-}
-@keyframes glowpulse {
-	0%, 100% { opacity: 0.55; transform: scale(1); }
-	50%      { opacity: 0.95; transform: scale(1.07); }
-}
-
 #flavor {
-	font-size: 21px;
-	color: #7a444a;
-	text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.35);
+	font-size: 18px;
+	color: #8f8f8f;
 	min-height: 25px;
 	letter-spacing: 1px;
 	user-select: none;
 }
 
-/* ---- progress: rounded pill, light track, dark border, red candy fill ---- */
+/* ---- progress: one hairline. A loading bar is chrome, and the game's
+   splash has no chrome, so this is as close to absent as a progress readout
+   can get while still proving the page is alive. ---- */
 #bar-wrap {
 	display: none;
 	align-items: center;
 	gap: 14px;
 }
 #bar {
-	width: 320px;
-	max-width: 66vw;
-	height: 26px;
-	background: #fbe6cb;
-	border: 3px solid #35212e;
-	border-radius: 999px;
-	box-shadow: 0 4px 0 rgba(53, 33, 46, 0.28);
-	padding: 4px;
+	width: 280px;
+	max-width: 60vw;
+	height: 2px;
+	background: rgba(247, 247, 247, 0.16);
+	border: 0;
+	border-radius: 0;
+	padding: 0;
 	box-sizing: content-box;
 	overflow: hidden;
 }
 #bar-fill {
 	height: 100%;
 	width: 0%;
-	border-radius: 999px;
-	background:
-		linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 46%),
-		repeating-linear-gradient(45deg, #bb433c 0 13px, #a93b3b 13px 26px),
-		#a93b3b;
-	background-size: auto, 37px 37px, auto;
+	border-radius: 0;
+	background: #f7f7f7;
 	transition: width 0.22s ease-out;
-	animation: stripe 0.9s linear infinite;
-}
-@keyframes stripe {
-	to { background-position: 0 0, 37px 0, 0 0; }
 }
 #bar.indeterminate #bar-fill {
 	width: 34%;
 	transition: none;
-	animation: stripe 0.9s linear infinite, sweep 1.2s ease-in-out infinite alternate;
+	animation: sweep 1.2s ease-in-out infinite alternate;
 }
 @keyframes sweep {
 	from { margin-left: 0; }
 	to   { margin-left: 66%; }
 }
 #pct {
-	font-size: 20px;
-	color: #35212e;
-	text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.35);
+	font-size: 16px;
+	color: #8f8f8f;
 	min-width: 3ch;
 	user-select: none;
 }
 
+/* The failure card is the one thing allowed to raise its voice: it only ever
+   appears when the game did NOT load, so there is no splash left to match. */
 #status-notice {
 	display: none;
-	background-color: #fbe6cb;
-	border: 3px solid #a93b3b;
-	border-radius: 16px;
-	box-shadow: 0 5px 0 rgba(53, 33, 46, 0.28);
-	color: #35212e;
+	background-color: #0d0d0d;
+	border: 2px solid #3a3a3a;
+	border-radius: 4px;
+	color: #e8e8e8;
 	font-size: 16px;
 	line-height: 1.5;
 	margin: 0 1.5rem;
@@ -163,7 +137,7 @@ body {
 }
 .notice-title {
 	font-size: 23px;
-	color: #a93b3b;
+	color: #f2454c;
 	letter-spacing: 1px;
 	margin: 0 0 10px;
 }
@@ -182,27 +156,23 @@ body {
 	margin-top: 14px;
 	font-size: 11px;
 	line-height: 1.4;
-	color: #a0938e;
+	color: #7a7a7a;
 	word-break: break-word;
 }
 .retry-btn {
 	margin-top: 18px;
 	font-family: 'BoldPixels', monospace;
 	font-size: 19px;
-	color: #f4cca1;
-	background: #a93b3b;
-	border: 3px solid #35212e;
-	border-radius: 999px;
-	box-shadow: 0 4px 0 rgba(53, 33, 46, 0.3);
+	color: #0d0d0d;
+	background: #e8e8e8;
+	border: 0;
+	border-radius: 3px;
 	padding: 9px 30px;
 	cursor: pointer;
-	transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+	transition: background 0.12s ease;
 }
-.retry-btn:hover { background: #e6482e; }
-.retry-btn:active {
-	transform: translateY(4px);
-	box-shadow: 0 0 0 rgba(53, 33, 46, 0.3);
-}
+.retry-btn:hover { background: #ffffff; }
+.retry-btn:active { background: #c9c9c9; }
 	</style>
 	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 	<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
@@ -331,7 +301,7 @@ body {
 
 	<script src="index.js"></script>
 	<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":42480580,"index.wasm":29387324},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44423396,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
